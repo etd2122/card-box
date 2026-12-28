@@ -206,7 +206,7 @@ async function readFile(file, progress) {
     if (!lines.length) throw new Error('This Word file has no text in it.');
     return { pages: [lines.join('\n\n')], pairs };
   }
-  if (/^(txt|md|csv|tsv)$/.test(ext)) { const t = await file.text(); if (!t.trim()) throw new Error('This file is empty.'); return { pages: [t], pairs: ext === 'csv' ? csv(t) : null }; }
+  if (/^(txt|md|csv|tsv)$/.test(ext)) { const t = await file.text(); if (!t.trim()) throw new Error('This file is empty.'); return { pages: [t], pairs: ext === 'csv' ? csv(t) : null, csv: ext === 'csv' }; }
   throw new Error(ext === 'doc' ? 'This is an older Word file. Open it in Word, save it as .docx, and upload that.' : 'That file type isn’t supported. Use a PDF, a Word file (.docx), or plain text.');
 }
 function csv(t) { const out = []; let row = [], cur = '', q = false; for (let i = 0; i <= t.length; i++) { const c = t[i]; if (q) { if (c === undefined) q = false, i--; else if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === ',') { row.push(cur); cur = ''; } else if (c === '\n' || c === undefined) { row.push(cur.replace(/\r$/, '')); if (row[0]?.trim() && row[1]?.trim()) out.push([row[0].trim(), row[1].trim()]); row = []; cur = ''; } else cur += c; } return out; }
@@ -244,7 +244,7 @@ async function startFile(file) {
   render();
 }
 const picked = m => m.pages.slice(m.from - 1, m.to).join('\n\n');
-const foundIn = m => m.pairs?.length ? dedupe([...m.pairs, ...findPairs(m.pages.join('\n').split('\n').filter(l => !l.includes(' | ')).join('\n'))]) : findPairs(picked(m));
+const foundIn = m => m.csv && m.pairs.length ? dedupe(m.pairs) : m.pairs?.length ? dedupe([...m.pairs, ...findPairs(m.pages.join('\n').split('\n').filter(l => !l.includes(' | ')).join('\n'))]) : findPairs(picked(m));
 views.import = () => {
   if (S.ro) return ''; const m = S.imp || { stage: 'pick' }; let b;
   if (m.stage === 'pick') b = `<h1>Add cards from a file</h1>${m.err ? `<p class="fb bad" role="alert">${esc(m.err)}</p>` : ''}<div class="dropwrap"><label class="drop" id="drop" style="border:1px solid #d9dcea"><b>${ic('file')}Upload a PDF or Word file</b><span>Drop it here, or click to choose one.<br>Plain text and CSV files work too.<br>You’ll check the cards before they’re saved.</span><input class="sr" type="file" id="file" accept=".pdf,.docx,.txt,.md,.csv,.tsv"></label></div><div class="row"><a class="btn" href="#paste">${ic('copy')}Paste a list instead</a><button data-a="new">${ic('plus')}Type cards</button></div>`;
